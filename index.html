@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Canlı Çeviri</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet">
+    <script src="layout.js"></script>
+    <style>
+        * {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+        }
+        @keyframes fade-in {
+            from {
+                opacity: 0;
+                transform: translateY(20px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+        .animate-fade-in {
+            animation: fade-in 0.6s ease-out forwards;
+        }
+    </style>
+</head>
+<body class="min-h-screen bg-black text-white p-8">  
+    <div class="pt-20">
+        <div class="fixed top-20 right-8 flex items-center gap-4 z-50"> 
+            <div class="relative">
+                <select id="langSelect" class="bg-black/80 backdrop-blur-sm border border-white/20 rounded-xl px-4 py-2 text-sm font-medium appearance-none cursor-pointer hover:border-white/40 transition-all focus:outline-none focus:ring-1 focus:ring-white/50 pr-10">
+                    <option value="tr-TR">🇹🇷 Türkçe</option>
+                    <option value="en-US">🇺🇸 English</option>
+                    <option value="de-DE">🇩🇪 Deutsch</option>
+                    <option value="fr-FR">🇫🇷 Français</option>
+                    <option value="es-ES">🇪🇸 Español</option>
+                    <option value="it-IT">🇮🇹 Italiano</option>
+                    <option value="ja-JP">🇯🇵 日本語</option>
+                    <option value="ko-KR">🇰🇷 한국어</option>
+                    <option value="zh-CN">🇨🇳 中文</option>
+                    <option value="ar-SA">🇸🇦 العربية</option>
+                </select>
+            </div>
+     
+            <button id="clearBtn" class="flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-medium transition-all bg-black/80 backdrop-blur-sm border border-white/20 text-white  hover:border-white/40 focus:outline-none focus:ring-1 focus:ring-white/50">
+                Temizle
+            </button>
+        </div>
+     
+        <div class="max-w-5xl mx-auto pt-8 pb-16">
+            <div id="transcriptContainer">
+                <div class="flex items-center justify-center min-h-[70vh]">
+                    <p class="text-white/30 text-xl font-light">Konuşmaya başlayın...</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let recognition;
+        let transcripts = [];
+        let interimTranscript = '';
+        
+        console.log('Canlı Çeviri Başlatılıyor...');
+         
+        if ('webkitSpeechRecognition' in window || 'SpeechRecognition' in window) {
+            const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+            recognition = new SpeechRecognition();
+            recognition.continuous = true;
+            recognition.interimResults = true;
+            recognition.lang = document.getElementById('langSelect').value;
+            recognition.maxAlternatives = 1;
+
+            console.log('Speech Recognition hazır');
+            console.log('Dil:', recognition.lang);
+
+            recognition.onstart = () => {
+                console.log('Dinleme başladı...');
+            };
+
+            recognition.onresult = (event) => {
+                interimTranscript = '';
+                let finalTranscript = '';
+
+                for (let i = event.resultIndex; i < event.results.length; i++) {
+                    const transcript = event.results[i][0].transcript;
+                    
+                    if (event.results[i].isFinal) {
+                        finalTranscript += transcript;
+                        console.log('[FINAL]:', transcript);
+                    } else {
+                        interimTranscript += transcript;
+                        console.log('[INTERIM]:', transcript);
+                    }
+                }
+
+                if (finalTranscript) {
+                    addTranscript(finalTranscript);
+                }
+            };
+
+            recognition.onerror = (event) => {
+                console.error('Hata:', event.error);
+                if (event.error === 'no-speech') {
+                    console.log('Ses algılanmadı, dinlemeye devam...');
+                } else if (event.error === 'not-allowed') {
+                    console.error('Mikrofon izni reddedildi!');
+                    alert('Mikrofon izni gerekli! Tarayıcı ayarlarından izin verin.');
+                }
+            };
+
+            recognition.onend = () => {
+                console.log('🔄 Yeniden başlatılıyor...');
+                setTimeout(() => {
+                    try {
+                        recognition.start();
+                    } catch (e) {
+                        console.error('Başlatma hatası:', e);
+                    }
+                }, 100);
+            };
+ 
+            try {
+                recognition.start();
+                console.log('Kayıt başlatıldı!');
+            } catch (e) {
+                console.error('Başlatma hatası:', e);
+            }
+        } else {
+            console.error('Tarayıcınız Speech Recognition desteklemiyor!');
+            alert('Tarayıcınız ses tanıma desteklemiyor. Chrome veya Edge kullanın.');
+        }
+ 
+        function addTranscript(text) {
+            const trimmedText = text.trim();
+            if (!trimmedText) return;
+            
+            const timestamp = new Date().toLocaleTimeString('tr-TR');
+            transcripts.push({
+                text: trimmedText,
+                id: Date.now(),
+                timestamp: timestamp
+            });
+            
+            console.log(`\n✨ [${timestamp}] ${trimmedText}\n`);
+            renderTranscripts();
+        }
+ 
+        function renderTranscripts() {
+            const container = document.getElementById('transcriptContainer');
+            
+            if (transcripts.length === 0) {
+                container.innerHTML = `
+                    <div class="flex items-center justify-center min-h-[70vh]">
+                        <p class="text-white/30 text-xl font-light">Konuşmaya başlayın...</p>
+                    </div>
+                `;
+                return;
+            }
+
+            container.innerHTML = `
+                <div class="space-y-8">
+                    ${transcripts.map((item, index) => `
+                        <div class="animate-fade-in" style="animation-delay: ${index * 0.05}s;">
+                            <p class="text-9xl  leading-relaxed text-white tracking-tight text-left select-text">
+                                ${item.text}
+                            </p>
+                        </div>
+                    `).join('')}
+                </div>
+            `;
+ 
+            setTimeout(() => {
+                window.scrollTo({
+                    top: document.body.scrollHeight,
+                    behavior: 'smooth'
+                });
+            }, 100);
+        }
+ 
+        document.getElementById('clearBtn').addEventListener('click', () => {
+            transcripts = [];
+            console.log('Tüm metinler temizlendi');
+            renderTranscripts();
+        });
+ 
+        document.getElementById('langSelect').addEventListener('change', (e) => {
+            const newLang = e.target.value;
+            console.log('Dil değiştirildi:', newLang);
+            
+            if (recognition) {
+                recognition.stop();
+                recognition.lang = newLang;
+                setTimeout(() => {
+                    recognition.start();
+                    console.log('Yeni dilde dinleme başladı');
+                }, 100);
+            }
+        });
+ 
+        console.log('%c Canlı Çeviri Aktif', 'color: #00ff00; font-size: 16px; font-weight: bold');
+        console.log('İpucu: Konuştuğunuz her şey burada görünecek');
+        console.log('Detaylı loglar için F12 açık tutun');
+    </script>
+</body>
+</html>
